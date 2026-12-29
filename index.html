@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BackseatFit — Will 3 car seats fit your car?</title>
+<meta name="description" content="Enter your bench width, your kids, and seats you own. BackseatFit solves the 3-across puzzle before you buy the wrong seat — or a new car.">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="wrap">
+<p class="eyebrow">For parents of three little kids</p>
+<h1>Will 3 car seats fit<br>your back seat?</h1>
+<p class="sub">Static "narrow seat" lists don't know your bench, your kids' ages, the seats already in your garage, or your budget. BackseatFit solves <strong>your</strong> puzzle — combinations, layout order, install method, and total cost — before you buy the wrong seat. Or a new car.</p>
+<a class="cta" href="#solver">Solve my back seat — free</a>
+<p class="fine">No account. Runs in your browser. Estimates only — always follow your vehicle and seat manuals.</p>
+</div></header>
+
+<main class="wrap" id="solver">
+<section class="card">
+<h2>1. Your bench</h2>
+<label>Vehicle preset
+<select id="vehicle"></select></label>
+<label>Usable bench width, door panel to door panel (inches)
+<input id="bench" type="number" step="0.1" min="40" max="70" value="54"></label>
+<p class="hint">Tape measure across the rear cushion, about 6 inches up. Half an inch decides this.</p>
+<label>Max budget for new seats ($, blank = any)
+<input id="budget" type="number" min="0" step="10" placeholder="e.g. 400"></label>
+</section>
+
+<section class="card">
+<h2>2. Your kids</h2>
+<div id="kids"></div>
+</section>
+
+<section class="card">
+<h2>3. Seats you already own</h2>
+<div id="owned" class="owned"></div>
+<p class="hint">Owned seats count as $0 in every plan.</p>
+<button id="solve" class="cta big">Find my 3-across plans</button>
+</section>
+
+<section id="results" aria-live="polite"></section>
+
+<section class="card pricing">
+<h2>Pricing</h2>
+<div class="tiers">
+<div><h3>Free check</h3><p class="price">$0</p><ul><li>Top 3 plans</li><li>Layout + width math</li><li>Buy list with est. cost</li></ul></div>
+<div class="hot"><h3>Full plan</h3><p class="price">$9 <span>one-time</span></p><ul><li>Every viable combination</li><li>Cheapest / narrowest / longest-use rankings</li><li>Printable install-order checklist</li><li>What to buy when baby #3 arrives vs. later</li></ul>
+<button class="cta" data-checkout>Unlock full plan</button></div>
+<div><h3>Tech review</h3><p class="price">$19</p><ul><li>Full plan</li><li>CPST reviews your layout + photos</li><li>Buckle-access sanity check</li></ul>
+<button class="cta ghost" data-checkout>Join waitlist</button></div>
+</div>
+<p class="hint">A wrong seat costs $200–$550 and a return trip. A new car costs thousands. A plan costs $9.</p>
+</section>
+
+<section class="card">
+<h2>Why this didn't exist</h2>
+<p>Guides list narrow seats. Forums answer one car at a time. Nobody combined <em>your bench + your kids + seats you own + budget</em> into a solver with layout order and cost. That's the whole product.</p>
+<p class="hint">Safety: every seat must install independently tight — under 1 inch of movement at the belt path — with the others removed. Center seats usually install with the vehicle seat belt, not borrowed LATCH anchors, unless both manuals allow it. When in doubt, see a certified Child Passenger Safety Technician.</p>
+</section>
+</main>
+<footer class="wrap"><p>BackseatFit MVP — widths/prices are manufacturer-listed estimates, verify before buying. Not a substitute for manuals or a CPST.</p></footer>
+
+<script src="app.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const vehicleSel=$("#vehicle");
+VEHICLES.forEach((v,i)=>{const o=document.createElement("option");o.value=v.bench;o.textContent=v.name+" — "+v.bench+'"';vehicleSel.appendChild(o);});
+vehicleSel.onchange=()=>{$("#bench").value=vehicleSel.value;};
+const kidDefaults=[{ageMonths:8,weight:18},{ageMonths:30,weight:30},{ageMonths:60,weight:45}];
+$("#kids").innerHTML=kidDefaults.map((k,i)=>`
+<div class="kid"><h3>Child ${i+1}</h3>
+<label>Age (months)<input id="age${i}" type="number" min="0" max="144" value="${k.ageMonths}"></label>
+<label>Weight (lb)<input id="wt${i}" type="number" min="4" max="120" value="${k.weight}"></label></div>`).join("");
+$("#owned").innerHTML=SEATS.map(s=>`<label class="chip"><input type="checkbox" value="${s.id}"> ${s.name} (${s.width}")</label>`).join("");
+function money(n){return "$"+n.toLocaleString();}
+function render(){
+  const kids=[0,1,2].map(i=>({ageMonths:+$("#age"+i).value,weight:+$("#wt"+i).value}));
+  const ownedIds=[...document.querySelectorAll("#owned input:checked")].map(x=>x.value);
+  const budget=+$("#budget").value||0;
+  const bench=+$("#bench").value;
+  const {plans,error}=solve({bench,kids,budget,ownedIds});
+  const el=$("#results");
+  if(error){el.innerHTML=`<div class="card warn">${error}</div>`;return;}
+  if(!plans.length){el.innerHTML=`<div class="card warn"><h2>No plan fits ${bench}" within budget</h2><p>Try removing the budget cap, re-measuring door-to-door, or a backless booster for the oldest eligible child. If nothing fits, that's real information before you spend — a wider vehicle or a CPST consult is next.</p></div>`;return;}
+  el.innerHTML="<h2>Your plans</h2>"+plans.slice(0,3).map((p,idx)=>{
+    const bar=p.layout.map(x=>`<div class="seg" style="flex:${x.seat.width}"><strong>${x.mode}</strong><span>${x.seat.name}</span><small>${x.seat.width}" · Child ${x.kid+1}</small></div>`).join("");
+    const buy=p.buy.length?p.buy.map(s=>`${s.name} (~${money(s.price)})`).join(", "):"Nothing — use seats you own";
+    return `<article class="card plan"><div class="planhead"><h3>#${idx+1} ${p.verdict}</h3><span class="cost">${money(p.cost)} new</span></div>
+    <div class="benchbar">${bar}</div>
+    <p>Layout left→right as shown. Effective width <strong>${p.effWidth.toFixed(1)}"</strong> on a ${bench}" bench — <strong>${p.margin>=0?p.margin.toFixed(1)+'" to spare':Math.abs(p.margin).toFixed(1)+'" over'}</strong> (raw ${p.rawWidth.toFixed(1)}", puzzle overlap credited).</p>
+    <p><strong>Buy:</strong> ${buy}</p>
+    <p class="hint">Install center first, usually with the seat belt. Then outboard seats. Each must be tight on its own.${p.picks.some(s=>s.type==="backless")?" Backless booster only if that child sits properly the whole ride and the vehicle headrest supports to at least the tops of the ears — otherwise pick a highback plan from the full list.":""}</p></article>`;
+  }).join("")+`<div class="card locked"><h3>+ ${Math.max(0,plans.length-3)} more combinations</h3><p>Full plan unlocks every combo ranked cheapest / narrowest / longest-use, plus the printable install checklist.</p><button class="cta" data-checkout>Unlock full plan — $9</button></div>`;
+  bindCheckout();
+}
+function bindCheckout(){
+  document.querySelectorAll("[data-checkout]").forEach(b=>b.onclick=()=>{
+    const url=b.dataset.checkoutUrl;
+    if(url){location.href=url;}
+    else{location.href="mailto:dakotamccall200@gmail.com?subject="+encodeURIComponent("BackseatFit full plan waitlist")+"&body="+encodeURIComponent("I want the $9 full 3-across plan. My bench/kids/seats: ");}
+  });
+}
+$("#solve").onclick=render;
+bindCheckout();
+render();
+</script>
+</body></html>
